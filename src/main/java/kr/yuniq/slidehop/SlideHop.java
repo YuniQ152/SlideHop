@@ -29,6 +29,8 @@ public final class SlideHop extends JavaPlugin implements Listener {
     static final double SPRINT = 0.28;
     /** Speed lost when jumping again without a slide, about what normal ground friction takes. */
     static final double MISS = 0.4;
+    /** Forward speed vanilla adds when jumping while sprinting. */
+    static final double JUMP_KICK = 0.2;
 
     static final class Pending { double x, z; long due; Pending(double x, double z, long due) { this.x = x; this.z = z; this.due = due; } }
 
@@ -45,9 +47,9 @@ public final class SlideHop extends JavaPlugin implements Listener {
 
     private final Map<UUID, State> states = new HashMap<>();
     private NamespacedKey key;
-    double maxSpeed, launch, minStart, minSlide, boostFlat, boostPct, slideKeep, airKeep, airTurn, slideTurn, airBrake, slopeAccel, slopeLanding, slideStep, ledgePop, ledgeStop;
+    double maxSpeed, launch, minStart, minSlide, boostFlat, boostPct, slideKeep, airKeep, airTurn, slideTurn, airBrake, airAccel, slopeAccel, slopeLanding, slideStep, ledgePop, ledgeStop;
     int slideTicks;
-    boolean fresh;
+    boolean fresh, jumpBoost;
 
     @Override public void onEnable() {
         key = new NamespacedKey(this, "momentum");
@@ -68,7 +70,7 @@ public final class SlideHop extends JavaPlugin implements Listener {
     }
 
     /** Settings that are written in m/s; the physics works in blocks per tick. */
-    static final List<String> SPEEDS = List.of("min-start-speed", "min-slide-speed", "launch-speed", "boost-flat", "air-brake", "slope-accel", "ledge-pop", "ledge-stop-speed");
+    static final List<String> SPEEDS = List.of("min-start-speed", "min-slide-speed", "launch-speed", "boost-flat", "air-accel", "air-brake", "slope-accel", "ledge-pop", "ledge-stop-speed");
 
     private double speed(String k) { return getConfig().getDouble(k) / 20; }
 
@@ -103,6 +105,7 @@ public final class SlideHop extends JavaPlugin implements Listener {
         minSlide = speed("min-slide-speed");
         slideTicks = c.getInt("slide-ticks");
         fresh = c.getBoolean("require-fresh-crouch");
+        jumpBoost = c.getBoolean("cancel-jump-boost");
         boostFlat = speed("boost-flat");
         boostPct = c.getDouble("boost-percent");
         slideKeep = Math.clamp(c.getDouble("slide-keep"), 0, 1);
@@ -110,6 +113,7 @@ public final class SlideHop extends JavaPlugin implements Listener {
         airTurn = Math.toRadians(c.getDouble("air-turn"));
         slideTurn = Math.toRadians(c.getDouble("slide-turn"));
         airBrake = speed("air-brake");
+        airAccel = speed("air-accel");
         slopeAccel = speed("slope-accel");
         slopeLanding = c.getDouble("slope-landing");
         slideStep = c.getDouble("slide-step");
@@ -227,6 +231,10 @@ public final class SlideHop extends JavaPlugin implements Listener {
     @EventHandler(ignoreCancelled = true) public void onJump(PlayerJumpEvent e) {
         State s = state(e.getPlayer());
         if (s.active && !s.slid && s.speed > SPRINT) push(e.getPlayer(), s, -s.px * MISS, 0, -s.pz * MISS); // hopped without sliding
+        if (s.active && jumpBoost && e.getPlayer().isSprinting()) { // take back vanilla's sprint-jump kick, which would pile up on every hop
+            double yaw = Math.toRadians(e.getFrom().getYaw());
+            push(e.getPlayer(), s, Math.sin(yaw) * JUMP_KICK, 0, -Math.cos(yaw) * JUMP_KICK);
+        }
         s.slid = false;
         s.jumped = true;
         s.sliding = false;
@@ -288,9 +296,11 @@ public final class SlideHop extends JavaPlugin implements Listener {
             double a = (p.isSprinting() ? 0.026 : 0.02) * 0.98 * (s.sneak ? 0 : 1);
             double nx = vx * airKeep + wish[0] * a, nz = vz * airKeep + wish[1] * a;
             double[] d = steer(vx, vz, wish, airTurn, p.getCurrentInput().isBackward() ? airBrake : 0);
-            // Below sprinting speed vanilla may still accelerate; above it speed only comes from slides and slopes.
+            // Drag pulls the speed down and holding a direction adds a little, so hops settle at a top speed on their own.
+            boolean drive = (wish[0] != 0 || wish[1] != 0) && !p.getCurrentInput().isBackward();
             double want = Math.hypot(d[0], d[1]), natural = Math.min(Math.hypot(nx, nz), SPRINT * 1.2);
-            if (want > 1e-6 && want < natural) { d[0] *= natural / want; d[1] *= natural / want; }
+            double target = Math.max(want * airKeep + (drive ? airAccel : 0), natural);
+            if (want > 1e-6) { d[0] *= target / want; d[1] *= target / want; }
             cap(d);
             ix = d[0] - nx;
             iz = d[1] - nz;

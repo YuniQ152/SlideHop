@@ -6,7 +6,9 @@ Krunker-style slide hopping for Paper 26.4.1. Players do not need a client mod.
 
 1. Sprint and jump.
 2. Press crouch in the air and hold it while landing. You slide where you are looking, with a speed boost. With W+A or W+D held, the slide keeps the diagonal direction instead.
-3. Jump again before the slide ends, then press crouch in the air again to keep building speed.
+3. Jump again before the slide ends, then press crouch in the air again to keep building speed. A slide lasts about 0.3 seconds on flat ground and then stops quickly.
+
+The default speeds follow a recording of Krunker, scaled so that running is equal: each landing slide adds about 24%, and the air takes some of it back, so hopping levels off at about 4 times sprinting speed.
 
 Stair and slab ramps speed you up on the way down, and uphill slopes slow you down. Dropping to a lower block gives no extra speed.
 

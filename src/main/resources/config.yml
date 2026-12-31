@@ -6,20 +6,24 @@ min-start-speed: 4.0
 # A slide ends below this speed.
 min-slide-speed: 2.4
 # Longest slide on flat ground. Downhill does not use up this time.
-slide-ticks: 20
+slide-ticks: 6
 # Crouch has to be pressed again in the air for every slide.
 require-fresh-crouch: true
 # Every landing slide starts at least this fast (0 = off, 10 = 1.8x sprinting).
 launch-speed: 0.0
 # Speed gained on every landing slide: flat + current speed * percent.
-boost-flat: 1.0
-boost-percent: 0.04
+boost-flat: 0.0
+boost-percent: 0.24
+# Removes the 4 m/s that vanilla adds on every sprint jump, so speed only comes from slides.
+cancel-jump-boost: true
 # Share of speed kept per tick while sliding / in the air. (vanilla: 0.546 / 0.91)
-slide-keep: 0.985
-air-keep: 0.995
+slide-keep: 0.96
+air-keep: 0.98
 # How far the movement direction can turn per tick, in degrees.
 air-turn: 3.0
 slide-turn: 4.0
+# Speed gained per tick in the air while holding a direction. Together with air-keep it sets the speed hops settle at.
+air-accel: 0.27
 # Deceleration per tick when steering backwards in the air.
 air-brake: 0.8
 # Slope acceleration per tick. Uphill loses speed; downhill gains it only on stair or slab ramps, not when dropping to a lower block.
