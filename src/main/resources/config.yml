@@ -12,20 +12,20 @@ require-fresh-crouch: true
 # Every landing slide starts at least this fast (0 = off, 10 = 1.8x sprinting).
 launch-speed: 0.0
 # Speed gained on every landing slide: flat + current speed * percent.
-boost-flat: 0.0
-boost-percent: 0.24
+boost-flat: 1.2
+boost-percent: 0.22
 # Removes the 4 m/s that vanilla adds on every sprint jump, so speed only comes from slides.
 cancel-jump-boost: true
 # Share of speed kept per tick while sliding / in the air. (vanilla: 0.546 / 0.91)
 slide-keep: 0.96
-air-keep: 0.98
-# How far the movement direction can turn per tick, in degrees.
-air-turn: 3.0
+air-keep: 0.9855
+# How far a slide can turn towards the look direction per tick, in degrees.
 slide-turn: 4.0
-# Speed gained per tick in the air while holding a direction. Together with air-keep it sets the speed hops settle at.
-air-accel: 0.27
-# Deceleration per tick when steering backwards in the air.
-air-brake: 0.8
+# Speed gained per tick in the air towards the held movement keys. This is all the air steering there is, as in Krunker;
+# higher values turn faster but also raise the speed that hops settle at.
+air-accel: 0.154
+# The same while S is held, so it is how hard S brakes in the air.
+air-brake: 0.3
 # Slope acceleration per tick. Uphill loses speed; downhill gains it only on stair or slab ramps, not when dropping to a lower block.
 slope-accel: 1.2
 # Share of falling speed lost when landing on an uphill slope.

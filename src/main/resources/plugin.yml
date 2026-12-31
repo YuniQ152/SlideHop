@@ -1,5 +1,5 @@
 name: SlideHop
-version: 0.1.7
+version: 0.1.8
 main: kr.yuniq.slidehop.SlideHop
 api-version: '26.4'
 description: Krunker-style slide hopping without client mods

@@ -31,6 +31,8 @@ public final class SlideHop extends JavaPlugin implements Listener {
     static final double MISS = 0.4;
     /** Forward speed vanilla adds when jumping while sprinting. */
     static final double JUMP_KICK = 0.2;
+    /** Share of the air push that is left while crouching. */
+    static final double CROUCH_PUSH = 0.3;
 
     static final class Pending { double x, z; long due; Pending(double x, double z, long due) { this.x = x; this.z = z; this.due = due; } }
 
@@ -47,7 +49,7 @@ public final class SlideHop extends JavaPlugin implements Listener {
 
     private final Map<UUID, State> states = new HashMap<>();
     private NamespacedKey key;
-    double maxSpeed, launch, minStart, minSlide, boostFlat, boostPct, slideKeep, airKeep, airTurn, slideTurn, airBrake, airAccel, slopeAccel, slopeLanding, slideStep, ledgePop, ledgeStop;
+    double maxSpeed, launch, minStart, minSlide, boostFlat, boostPct, slideKeep, airKeep, slideTurn, airBrake, airAccel, slopeAccel, slopeLanding, slideStep, ledgePop, ledgeStop;
     int slideTicks;
     boolean fresh, jumpBoost;
 
@@ -110,7 +112,6 @@ public final class SlideHop extends JavaPlugin implements Listener {
         boostPct = c.getDouble("boost-percent");
         slideKeep = Math.clamp(c.getDouble("slide-keep"), 0, 1);
         airKeep = Math.clamp(c.getDouble("air-keep"), 0, 1);
-        airTurn = Math.toRadians(c.getDouble("air-turn"));
         slideTurn = Math.toRadians(c.getDouble("slide-turn"));
         airBrake = speed("air-brake");
         airAccel = speed("air-accel");
@@ -295,12 +296,9 @@ public final class SlideHop extends JavaPlugin implements Listener {
             if (s.sliding) { s.sliding = false; s.armed = s.sneak; updateAttributes(p, s); }
             double a = (p.isSprinting() ? 0.026 : 0.02) * 0.98 * (s.sneak ? 0 : 1);
             double nx = vx * airKeep + wish[0] * a, nz = vz * airKeep + wish[1] * a;
-            double[] d = steer(vx, vz, wish, airTurn, p.getCurrentInput().isBackward() ? airBrake : 0);
-            // Drag pulls the speed down and holding a direction adds a little, so hops settle at a top speed on their own.
-            boolean drive = (wish[0] != 0 || wish[1] != 0) && !p.getCurrentInput().isBackward();
-            double want = Math.hypot(d[0], d[1]), natural = Math.min(Math.hypot(nx, nz), SPRINT * 1.2);
-            double target = Math.max(want * airKeep + (drive ? airAccel : 0), natural);
-            if (want > 1e-6) { d[0] *= target / want; d[1] *= target / want; }
+            // Like Krunker: the direction never turns by itself, held keys only push a little, less while crouching.
+            double push = (p.getCurrentInput().isBackward() ? airBrake : airAccel) * (s.sneak ? CROUCH_PUSH : 1);
+            double[] d = {vx * airKeep + wish[0] * push, vz * airKeep + wish[1] * push};
             cap(d);
             ix = d[0] - nx;
             iz = d[1] - nz;
@@ -325,8 +323,8 @@ public final class SlideHop extends JavaPlugin implements Listener {
                     s.jumped = false;
                     s.slideTicks = 0;
                     double f = Math.max(launch, speed * (1 + boostPct) + boostFlat) / speed;
-                    // The slide goes where the player looks, keeping all the speed, even straight backwards.
-                    double yaw = Math.toRadians(to.getYaw()) + diagonal(p.getCurrentInput(), to.getYaw(), d), out = Math.hypot(d[0], d[1]) * f;
+                    // The slide goes where the player looks whatever keys are held, keeping all the speed, even straight backwards.
+                    double yaw = Math.toRadians(to.getYaw()), out = Math.hypot(d[0], d[1]) * f;
                     d[0] = -Math.sin(yaw) * out;
                     d[1] = Math.cos(yaw) * out;
                 }
@@ -348,7 +346,8 @@ public final class SlideHop extends JavaPlugin implements Listener {
                 updateAttributes(p, s);
                 return;
             }
-            d = steer(d[0], d[1], wish, slideTurn, 0);
+            double look = Math.toRadians(to.getYaw());
+            d = steer(d[0], d[1], -Math.sin(look), Math.cos(look), slideTurn);
             d[0] -= slopeAccel * s.gx / k;
             d[1] -= slopeAccel * s.gz / k;
             cap(d);
@@ -382,26 +381,13 @@ public final class SlideHop extends JavaPlugin implements Listener {
         for (int i = Math.max(best, late); i > 0; i--) s.pending.pollFirst();
     }
 
-    /** Turns the velocity towards the wished direction without losing speed; steering backwards brakes. */
-    private static double[] steer(double vx, double vz, double[] w, double turn, double brake) {
-        double sp = Math.hypot(vx, vz);
-        if (sp < 0.03 || w[0] == 0 && w[1] == 0) return new double[]{vx, vz};
-        double ang = Math.atan2(vx * w[1] - vz * w[0], vx * w[0] + vz * w[1]);
-        if (Math.abs(ang) > Math.toRadians(110)) return new double[]{vx + w[0] * brake, vz + w[1] * brake};
+    /** Turns the velocity towards the direction (wx, wz) without losing speed, unless it points mostly backwards. */
+    private static double[] steer(double vx, double vz, double wx, double wz, double turn) {
+        if (Math.hypot(vx, vz) < 0.03) return new double[]{vx, vz};
+        double ang = Math.atan2(vx * wz - vz * wx, vx * wx + vz * wz);
+        if (Math.abs(ang) > Math.toRadians(110)) return new double[]{vx, vz};
         double r = Math.clamp(ang, -turn, turn), c = Math.cos(r), n = Math.sin(r);
         return new double[]{vx * c - vz * n, vx * n + vz * c};
-    }
-
-    /**
-     * Offset from the look direction for a slide that starts with W+A or W+D held, in radians. Air steering has already
-     * turned towards the diagonal, so snapping back to the look direction on every landing would zigzag.
-     */
-    private static double diagonal(Input in, float yaw, double[] v) {
-        int side = (in.isRight() ? 1 : 0) - (in.isLeft() ? 1 : 0);
-        if (side == 0 || !in.isForward() || in.isBackward()) return 0;
-        double off = Math.IEEEremainder(Math.atan2(-v[0], v[1]) - Math.toRadians(yaw), 2 * Math.PI);
-        if (Math.abs(off) > Math.PI / 2) return 0; // a flip goes exactly where the player looks
-        return side * Math.clamp(off * side, 0, Math.PI / 4);
     }
 
     private static double[] wish(Input in, float yaw) {
