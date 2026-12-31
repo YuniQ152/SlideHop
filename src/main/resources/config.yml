@@ -1,0 +1,34 @@
+# Speeds are in blocks per tick (sprinting = about 0.28). 20 ticks = 1 second.
+# Top speed as a multiple of sprinting speed.
+max-speed-multiplier: 20.0
+# Minimum speed needed to start a slide.
+min-start-speed: 0.2
+# A slide ends below this speed.
+min-slide-speed: 0.12
+# Longest slide on flat ground. Downhill does not use up this time.
+slide-ticks: 20
+# Crouch has to be pressed again in the air for every slide.
+require-fresh-crouch: true
+# Every landing slide starts at least this fast (0 = off, 0.5 = 1.8x sprinting).
+launch-speed: 0.0
+# Speed gained on every landing slide: flat + current speed * percent.
+boost-flat: 0.05
+boost-percent: 0.04
+# Share of speed kept per tick while sliding / in the air. (vanilla: 0.546 / 0.91)
+slide-keep: 0.985
+air-keep: 0.995
+# How far the movement direction can turn per tick, in degrees.
+air-turn: 3.0
+slide-turn: 4.0
+# Deceleration per tick when steering backwards in the air.
+air-brake: 0.04
+# Slope acceleration per tick. Uphill loses speed; downhill gains it only on stair or slab ramps, not when dropping to a lower block.
+slope-accel: 0.06
+# Share of falling speed lost when landing on an uphill slope.
+slope-landing: 0.5
+# Extra step height while sliding.
+slide-step: 0.5
+# Upward push used to slide off ledges (crouching normally stops at edges).
+ledge-pop: 0.42
+# Slides slower than this stop at ledges like normal crouching (0 = always slide off). 0.45 = 9 blocks per second.
+ledge-stop-speed: 0.45

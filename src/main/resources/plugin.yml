@@ -1,0 +1,16 @@
+name: SlideHop
+version: 0.1.4
+main: kr.yuniq.slidehop.SlideHop
+api-version: '26.4'
+description: Krunker-style slide hopping without client mods
+softdepend: [floodgate, ViaVersion]
+commands:
+  slidehop:
+    description: SlideHop toggle and tuning
+    usage: /slidehop [on|off|debug|reload|set <key> <value>]
+permissions:
+  slidehop.use:
+    description: Lets the player slide hop. Nobody has it by default, not even operators.
+    default: false
+  slidehop.admin:
+    default: op
