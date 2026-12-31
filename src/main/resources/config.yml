@@ -35,4 +35,4 @@ slide-step: 0.5
 # Upward push used to slide off ledges (crouching normally stops at edges).
 ledge-pop: 8.4
 # Slides slower than this stop at ledges like normal crouching (0 = always slide off).
-ledge-stop-speed: 9.0
+ledge-stop-speed: 10.0

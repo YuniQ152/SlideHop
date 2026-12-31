@@ -27,8 +27,10 @@ While crouching, slides slower than `ledge-stop-speed` stop at ledges, like norm
 
 - `/slidehop [on|off]`: turn it on or off for yourself
 - `/slidehop debug`: show your speed, or why slide hopping is off
-- `/slidehop set <key> <value>`: change a setting right away (speeds are in m/s, for example `/slidehop set ledge-stop-speed 9`)
+- `/slidehop set <key> <value>`: change a setting right away (speeds are in m/s, for example `/slidehop set ledge-stop-speed 10`)
 - `/slidehop reload`: reload `config.yml`
+
+Commands, setting names and values can be completed with Tab.
 
 All settings are explained in [`config.yml`](src/main/resources/config.yml).
 

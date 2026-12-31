@@ -552,4 +552,28 @@ public final class SlideHop extends JavaPlugin implements Listener {
         c.sendMessage(!s.allowed ? "이 클라이언트에서는 슬라이딩을 쓸 수 없습니다." : "슬라이딩: " + (s.off ? "꺼짐" : "켜짐"));
         return true;
     }
+
+    @Override public List<String> onTabComplete(CommandSender c, Command cmd, String label, String[] a) {
+        boolean admin = c.hasPermission("slidehop.admin");
+        List<String> all = new ArrayList<>();
+        if (a.length == 1) {
+            if (c instanceof Player) {
+                if (c.hasPermission("slidehop.use")) all.addAll(List.of("on", "off"));
+                all.add("debug");
+            }
+            if (admin) all.addAll(List.of("set", "reload"));
+        } else if (admin && a[0].equalsIgnoreCase("set")) {
+            var conf = getConfig();
+            if (a.length == 2) all.addAll(conf.getKeys(false));
+            else if (a.length == 3 && conf.isBoolean(a[1])) all.addAll(List.of("true", "false"));
+            else if (a.length == 3 && conf.contains(a[1])) { // the current value and the default
+                all.add(conf.getString(a[1]));
+                String def = conf.getDefaults() == null ? null : conf.getDefaults().getString(a[1]);
+                if (def != null && conf.getDefaults().getDouble(a[1]) != conf.getDouble(a[1])) all.add(def);
+            }
+        }
+        String typed = a[a.length - 1].toLowerCase(Locale.ROOT);
+        all.removeIf(x -> !x.startsWith(typed));
+        return all;
+    }
 }
