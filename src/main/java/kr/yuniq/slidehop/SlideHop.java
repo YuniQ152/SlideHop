@@ -290,7 +290,7 @@ public final class SlideHop extends JavaPlugin implements Listener {
                     s.slideTicks = 0;
                     double f = Math.max(launch, speed * (1 + boostPct) + boostFlat) / speed;
                     // The slide goes where the player looks, keeping all the speed, even straight backwards.
-                    double yaw = Math.toRadians(to.getYaw()), out = Math.hypot(d[0], d[1]) * f;
+                    double yaw = Math.toRadians(to.getYaw()) + diagonal(p.getCurrentInput(), to.getYaw(), d), out = Math.hypot(d[0], d[1]) * f;
                     d[0] = -Math.sin(yaw) * out;
                     d[1] = Math.cos(yaw) * out;
                 }
@@ -354,6 +354,18 @@ public final class SlideHop extends JavaPlugin implements Listener {
         if (Math.abs(ang) > Math.toRadians(110)) return new double[]{vx + w[0] * brake, vz + w[1] * brake};
         double r = Math.clamp(ang, -turn, turn), c = Math.cos(r), n = Math.sin(r);
         return new double[]{vx * c - vz * n, vx * n + vz * c};
+    }
+
+    /**
+     * Offset from the look direction for a slide that starts with W+A or W+D held, in radians. Air steering has already
+     * turned towards the diagonal, so snapping back to the look direction on every landing would zigzag.
+     */
+    private static double diagonal(Input in, float yaw, double[] v) {
+        int side = (in.isRight() ? 1 : 0) - (in.isLeft() ? 1 : 0);
+        if (side == 0 || !in.isForward() || in.isBackward()) return 0;
+        double off = Math.IEEEremainder(Math.atan2(-v[0], v[1]) - Math.toRadians(yaw), 2 * Math.PI);
+        if (Math.abs(off) > Math.PI / 2) return 0; // a flip goes exactly where the player looks
+        return side * Math.clamp(off * side, 0, Math.PI / 4);
     }
 
     private static double[] wish(Input in, float yaw) {
