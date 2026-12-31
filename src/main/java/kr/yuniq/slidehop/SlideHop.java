@@ -51,7 +51,6 @@ public final class SlideHop extends JavaPlugin implements Listener {
 
     @Override public void onEnable() {
         key = new NamespacedKey(this, "momentum");
-        saveDefaultConfig();
         load();
         getServer().getPluginManager().registerEvents(this, this);
         for (Player p : Bukkit.getOnlinePlayers()) state(p);
@@ -68,27 +67,54 @@ public final class SlideHop extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) clearAttributes(p);
     }
 
-    void load() {
+    /** Settings that are written in m/s; the physics works in blocks per tick. */
+    static final List<String> SPEEDS = List.of("min-start-speed", "min-slide-speed", "launch-speed", "boost-flat", "air-brake", "slope-accel", "ledge-pop", "ledge-stop-speed");
+
+    private double speed(String k) { return getConfig().getDouble(k) / 20; }
+
+    /** Up to 0.1.5 speeds were in blocks per tick: rewrite such a file in m/s, keeping the values and a copy of the old file. */
+    private void migrate() {
+        var old = getConfig();
+        if (old.contains("config-version", true) || old.getKeys(false).isEmpty()) return; // an unreadable file loads as empty
+        java.io.File f = new java.io.File(getDataFolder(), "config.yml");
+        try {
+            java.nio.file.Files.copy(f.toPath(), f.toPath().resolveSibling("config-old-units.yml"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("Could not back up config.yml, so it was not converted to m/s", e);
+        }
+        saveResource("config.yml", true);
         reloadConfig();
+        for (String k : old.getKeys(false)) {
+            if (!getConfig().contains(k)) continue;
+            getConfig().set(k, SPEEDS.contains(k) ? (Object) (Math.round(old.getDouble(k) * 20 * 1e4) / 1e4) : old.get(k));
+        }
+        saveConfig();
+        getLogger().info("Converted the speeds in config.yml to m/s (old file: config-old-units.yml)");
+    }
+
+    void load() {
+        saveDefaultConfig();
+        reloadConfig();
+        migrate();
         var c = getConfig();
         maxSpeed = SPRINT * c.getDouble("max-speed-multiplier");
-        launch = c.getDouble("launch-speed");
-        minStart = c.getDouble("min-start-speed");
-        minSlide = c.getDouble("min-slide-speed");
+        launch = speed("launch-speed");
+        minStart = speed("min-start-speed");
+        minSlide = speed("min-slide-speed");
         slideTicks = c.getInt("slide-ticks");
         fresh = c.getBoolean("require-fresh-crouch");
-        boostFlat = c.getDouble("boost-flat");
+        boostFlat = speed("boost-flat");
         boostPct = c.getDouble("boost-percent");
         slideKeep = Math.clamp(c.getDouble("slide-keep"), 0, 1);
         airKeep = Math.clamp(c.getDouble("air-keep"), 0, 1);
         airTurn = Math.toRadians(c.getDouble("air-turn"));
         slideTurn = Math.toRadians(c.getDouble("slide-turn"));
-        airBrake = c.getDouble("air-brake");
-        slopeAccel = c.getDouble("slope-accel");
+        airBrake = speed("air-brake");
+        slopeAccel = speed("slope-accel");
         slopeLanding = c.getDouble("slope-landing");
         slideStep = c.getDouble("slide-step");
-        ledgePop = c.getDouble("ledge-pop");
-        ledgeStop = c.getDouble("ledge-stop-speed");
+        ledgePop = speed("ledge-pop");
+        ledgeStop = speed("ledge-stop-speed");
     }
 
     // ---- who can use it ------------------------------------------------------------------
@@ -496,7 +522,7 @@ public final class SlideHop extends JavaPlugin implements Listener {
         if (!s.debug) return;
         String why = blocked(p, s);
         if (why != null) p.sendActionBar(Component.text("슬라이드홉 꺼짐: " + why));
-        else p.sendActionBar(Component.text(String.format("%.1f블록/초 (달리기의 %.1f배) %s", s.speed * 20, s.speed / SPRINT, s.sliding ? "슬라이딩" : s.grounded ? "지상" : "공중")));
+        else p.sendActionBar(Component.text(String.format("%.1f m/s (달리기의 %.1f배) %s", s.speed * 20, s.speed / SPRINT, s.sliding ? "슬라이딩" : s.grounded ? "지상" : "공중")));
     }
 
     @EventHandler public void onTeleport(PlayerTeleportEvent e) { stop(e.getPlayer(), state(e.getPlayer())); }
@@ -531,14 +557,16 @@ public final class SlideHop extends JavaPlugin implements Listener {
         if (sub.equals("reload") || sub.equals("set")) {
             if (!c.hasPermission("slidehop.admin")) { c.sendMessage("권한이 없습니다."); return true; }
             if (sub.equals("set")) {
-                if (a.length < 3 || !getConfig().contains(a[1])) { c.sendMessage("설정: " + String.join(", ", getConfig().getKeys(false))); return true; }
+                var keys = new TreeSet<>(getConfig().getKeys(false));
+                keys.remove("config-version");
+                if (a.length < 3 || !keys.contains(a[1])) { c.sendMessage("설정: " + String.join(", ", keys)); return true; }
                 try { getConfig().set(a[1], a[2].matches("true|false") ? (Object) Boolean.valueOf(a[2]) : (Object) Double.valueOf(a[2])); }
                 catch (NumberFormatException x) { c.sendMessage("숫자를 입력해 주세요."); return true; }
                 saveConfig();
             }
             load();
             for (Player p : Bukkit.getOnlinePlayers()) stop(p, state(p));
-            c.sendMessage(sub.equals("set") ? a[1] + " = " + a[2] : "설정을 다시 불러왔습니다.");
+            c.sendMessage(sub.equals("set") ? a[1] + " = " + a[2] + (SPEEDS.contains(a[1]) ? " m/s" : "") : "설정을 다시 불러왔습니다.");
             return true;
         }
         if (!(c instanceof Player p)) { c.sendMessage(cmd.getUsage()); return true; }
