@@ -76,30 +76,9 @@ public final class SlideHop extends JavaPlugin implements Listener {
 
     private double speed(String k) { return getConfig().getDouble(k) / 20; }
 
-    /** Up to 0.1.5 speeds were in blocks per tick: rewrite such a file in m/s, keeping the values and a copy of the old file. */
-    private void migrate() {
-        var old = getConfig();
-        if (old.contains("config-version", true) || old.getKeys(false).isEmpty()) return; // an unreadable file loads as empty
-        java.io.File f = new java.io.File(getDataFolder(), "config.yml");
-        try {
-            java.nio.file.Files.copy(f.toPath(), f.toPath().resolveSibling("config-old-units.yml"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException("Could not back up config.yml, so it was not converted to m/s", e);
-        }
-        saveResource("config.yml", true);
-        reloadConfig();
-        for (String k : old.getKeys(false)) {
-            if (!getConfig().contains(k)) continue;
-            getConfig().set(k, SPEEDS.contains(k) ? (Object) (Math.round(old.getDouble(k) * 20 * 1e4) / 1e4) : old.get(k));
-        }
-        saveConfig();
-        getLogger().info("Converted the speeds in config.yml to m/s (old file: config-old-units.yml)");
-    }
-
     void load() {
         saveDefaultConfig();
         reloadConfig();
-        migrate();
         var c = getConfig();
         maxSpeed = SPRINT * c.getDouble("max-speed-multiplier");
         launch = speed("launch-speed");
@@ -553,8 +532,7 @@ public final class SlideHop extends JavaPlugin implements Listener {
         if (sub.equals("reload") || sub.equals("set")) {
             if (!c.hasPermission("slidehop.admin")) { c.sendMessage("권한이 없습니다."); return true; }
             if (sub.equals("set")) {
-                var keys = new TreeSet<>(getConfig().getKeys(false));
-                keys.remove("config-version");
+                var keys = getConfig().getKeys(false);
                 if (a.length < 3 || !keys.contains(a[1])) { c.sendMessage("설정: " + String.join(", ", keys)); return true; }
                 try { getConfig().set(a[1], a[2].matches("true|false") ? (Object) Boolean.valueOf(a[2]) : (Object) Double.valueOf(a[2])); }
                 catch (NumberFormatException x) { c.sendMessage("숫자를 입력해 주세요."); return true; }

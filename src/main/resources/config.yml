@@ -1,10 +1,10 @@
 # Speeds are in m/s, i.e. blocks per second (sprinting = about 5.6). 20 ticks = 1 second.
 # Top speed as a multiple of sprinting speed.
 max-speed-multiplier: 20.0
-# Minimum speed needed to start a slide.
-min-start-speed: 4.0
+# Minimum speed needed to start a slide. A walking jump has slowed to about 2.5 when it lands, sneaking is 1.3.
+min-start-speed: 2.0
 # A slide ends below this speed.
-min-slide-speed: 2.4
+min-slide-speed: 1.5
 # Longest slide on flat ground. Downhill does not use up this time.
 slide-ticks: 6
 # Crouch has to be pressed again in the air for every slide.
@@ -36,5 +36,3 @@ slide-step: 0.5
 ledge-pop: 8.4
 # Slides slower than this stop at ledges like normal crouching (0 = always slide off).
 ledge-stop-speed: 9.0
-# Do not change. Files without it are from 0.1.5 or older and get converted from blocks per tick to m/s.
-config-version: 2
